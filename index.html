@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#070b12">
+  <meta name="description" content="A 3D maze chase in a moonlit hedge garden.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 2l7 6H5z' fill='%23b4582c'/><path d='M7 9h10l-1 9H8z' fill='%23ffb45a'/><path d='M6 19h12v2H6z' fill='%23b4582c'/></svg>">
+  <title>Lampkin</title>
+  <script type="module" crossorigin src="./assets/index-Dr5v-w-b.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-DUV-_v9K.css">
+</head>
+<body>
+  <canvas id="view" aria-label="Game view"></canvas>
+  <div id="hud" hidden>
+    <div class="stat"><small>Score</small><b id="score">0</b></div>
+    <div class="stat"><small>Best</small><b id="best">0</b></div>
+    <div class="stat"><small>Garden</small><b id="level">1</b></div>
+    <div id="lives" role="img"></div>
+  </div>
+  <canvas id="map" width="230" height="230" hidden aria-hidden="true"></canvas>
+  <div id="tools">
+    <button id="camera" title="Change camera (C)">Follow view</button>
+    <button id="light" title="Night or evening (T)">Night</button>
+    <button id="sound" title="Sound on or off (M)">Sound on</button>
+    <button id="pause" title="Pause (P)" hidden>Pause</button>
+  </div>
+  <div id="pops" aria-hidden="true"></div>
+  <p id="call" role="status"></p>
+  <main id="panel">
+    <h1 id="title">Lampkin</h1>
+    <p id="text">Gather every moonseed before the garden puts out your light.</p>
+    <button id="go">Light the lamp</button>
+    <p id="keys"><span class="desk">Arrow keys or WASD to walk. C changes the camera.</span><span class="touch">Swipe to walk. Tap the top buttons to change the camera.</span> Pink flowers make the chasers run from you.</p>
+  </main>
+</body>
+</html>
