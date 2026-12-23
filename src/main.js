@@ -375,7 +375,7 @@ function animate(dt, time) {
   const [hx, hz] = game.where(game.hero), p = hero.root.position
   const follow = snap ? 1 : ease(26, dt)
   p.x += (hx - h - p.x) * follow; p.z += (hz - h - p.z) * follow
-  hero.root.rotation.y = near(hero.root.rotation.y, hero.root.rotation.y + (near(hero.root.rotation.y, YAW[game.hero.dir]) - hero.root.rotation.y) * ease(16, dt))
+  hero.root.rotation.y = near(hero.root.rotation.y, hero.root.rotation.y + (near(hero.root.rotation.y, game.state === 'title' ? 0.6 : YAW[game.hero.dir]) - hero.root.rotation.y) * ease(16, dt))
   const dying = game.state === 'lost' ? Math.min(1, (2.2 - game.timer) / 0.8) : game.state === 'over' ? 1 : 0
   const flare = Math.min(1, Math.max(0, game.flare) / 0.6)
   const flame = hero.pose(dt, time, { moving: game.hero.moving && game.state === 'play', speed: game.heroSpeed, flare, dying })
