@@ -17,7 +17,7 @@ function materials() {
     petal: lit(new T.MeshStandardMaterial({ roughness: 0.6, side: T.DoubleSide }), { leaf: true, probe: 0.2 }),
     carved: lit(new T.MeshStandardMaterial({ ...carved }), { probe: 0.2 }),
     iron: lit(new T.MeshStandardMaterial({ color: 0x15171a, roughness: 0.42, metalness: 0.85 }), { probe: 0.2 }),
-    grass: new T.MeshStandardMaterial({ color: 0x10180c, roughness: 1 }),
+    grass: new T.MeshStandardMaterial({ color: 0x2c3d20, roughness: 1 }),
     bark: new T.MeshStandardMaterial({ color: 0x1c1712, roughness: 1 }),
     crown: new T.MeshStandardMaterial({ roughness: 0.8, side: T.DoubleSide })
   }
@@ -41,12 +41,20 @@ function hedgeBody(garden, half) {
     }
     return d
   }
+  const isHedge = new Set(hedge.map(h => h.join()))
+  const filled = (x, z) => isHedge.has(`${Math.round(x)},${Math.round(z)}`)
+  // Pulls hedge edges back from the path. Depends only on position, so pieces still join.
+  const inset = (x, z) => {
+    let a = 0, b = 0
+    for (const s of [-0.02, 0.02]) for (const t of [-0.02, 0.02]) if (!filled(x + s, z + t)) { a -= Math.sign(s); b -= Math.sign(t) }
+    return [Math.sign(a), Math.sign(b)]
+  }
   const point = (x, y, z, nx, ny, nz) => {
     const w = wobble(x, y, z)
     let py = y
     if (y > HEDGE - 0.01) py = HEDGE + w * 0.025 - 0.1 * (1 - Math.min(1, toOpen(x, z) / 0.22)) ** 2
-    const push = w * 0.035 - (y / HEDGE) * 0.035
-    position.push(x - half + nx * push, py, z - half + nz * push)
+    const [ix, iz] = inset(x, z), pull = 0.1 + w * 0.03 + (y / HEDGE) * 0.02
+    position.push(x - half + ix * pull, py, z - half + iz * pull)
     normal.push(nx, ny, nz)
     uv.push(...(ny ? [x * 0.7, z * 0.7] : [(nx ? z : x) * 0.7, y * 0.7]))
   }
@@ -58,7 +66,6 @@ function hedgeBody(garden, half) {
       index.push(a, c, b, b, c, d)
     }
   }
-  const isHedge = new Set(hedge.map(h => h.join()))
   for (const [x, z] of hedge) {
     face((u, v) => point(x - 0.5 + u, HEDGE, z - 0.5 + v, 0, 1, 0))
     const bare = (a, b) => !isHedge.has(`${a},${b}`) && !(a === centre && b === centre)
@@ -77,9 +84,9 @@ function hedgeBody(garden, half) {
 
 function leafShape() {
   const g = new T.BufferGeometry()
-  const p = [0, 0, 0, -0.3, 0.42, 0.09, 0, 0.45, 0, 0.3, 0.42, 0.09, 0, 1, -0.1]
+  const p = [0, 0, 0, -0.29, 0.3, 0.09, 0, 0.45, 0, 0.29, 0.3, 0.09, 0, 1, -0.12, -0.25, 0.66, 0.05, 0.25, 0.66, 0.05]
   g.setAttribute('position', new T.Float32BufferAttribute(p, 3))
-  g.setIndex([0, 2, 1, 0, 3, 2, 1, 2, 4, 2, 3, 4])
+  g.setIndex([0, 2, 1, 0, 3, 2, 1, 2, 5, 2, 3, 6, 5, 2, 4, 2, 6, 4])
   g.computeVertexNormals()
   return g
 }
@@ -89,12 +96,17 @@ function leaves(garden, half, rnd) {
   const list = []
   const add = (x, y, z, nx, ny, nz) => list.push([x, y, z, nx, ny, nz])
   for (const [x, z] of hedge) {
-    for (let k = 0; k < 74; k++) add(x - 0.5 + rnd(), HEDGE - 0.045 + rnd() * 0.05, z - 0.5 + rnd(), 0, 1, 0)
+    for (let k = 0; k < 190; k++) {
+      const u = rnd() - 0.5, v = rnd() - 0.5
+      if (Math.abs(u) > 0.42 && isOpen(x + Math.sign(u), z)) continue
+      if (Math.abs(v) > 0.42 && isOpen(x, z + Math.sign(v))) continue
+      add(x + u, HEDGE - 0.05 + rnd() * 0.05, z + v, 0, 1, 0)
+    }
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const open = isOpen(x + dx, z + dz)
-      for (let k = 0; k < (open ? 62 : 0); k++) {
+      for (let k = 0; k < (open ? 120 : 0); k++) {
         const u = rnd() - 0.5, y = 0.02 + rnd() ** 0.8 * (HEDGE - 0.05)
-        add(x + dx * 0.485 + dz * u, y, z + dz * 0.485 + dx * u, dx, 0, dz)
+        add(x + dx * 0.385 + dz * u, y, z + dz * 0.385 + dx * u, dx, 0, dz)
       }
     }
   }
@@ -103,11 +115,11 @@ function leaves(garden, half, rnd) {
   list.forEach(([x, y, z, nx, ny, nz], i) => {
     n.set(nx * 0.9 + rnd() - 0.5, ny * 0.7 + 0.35 + (rnd() - 0.5) * 0.9, nz * 0.9 + rnd() - 0.5).normalize()
     Q.setFromUnitVectors(up, n).multiply(spin.setFromAxisAngle(up, rnd() * 6.3))
-    const s = 0.07 + rnd() * 0.065
+    const s = 0.055 + rnd() * 0.055
     M.compose(P.set(x - half, y, z - half), Q, S.set(s, s, s))
     mesh.setMatrixAt(i, M)
     const fresh = rnd()
-    C.setRGB(0.045 + fresh * 0.075, 0.115 + fresh * 0.12, 0.03 + rnd() * 0.03)
+    C.setRGB(0.035 + fresh * 0.065, 0.085 + fresh * 0.1, 0.022 + rnd() * 0.025)
     if (rnd() < 0.035) C.setRGB(0.22, 0.13, 0.03)
     mesh.setColorAt(i, C)
   })
@@ -197,7 +209,10 @@ function well() {
   return group
 }
 
-function meadow(size, rnd) {
+function meadow(garden, half, rnd) {
+  const { size } = garden
+  const used = new Set([...garden.hedge, ...garden.open].map(p => p.join()))
+  const filled = (x, z) => used.has(`${Math.round(x + half)},${Math.round(z + half)}`)
   const group = new T.Group()
   const ground = new T.Mesh(new T.CircleGeometry(70, 48).rotateX(-Math.PI / 2), kit.grass)
   ground.position.y = -0.03
@@ -223,7 +238,17 @@ function meadow(size, rnd) {
       mesh.setColorAt(i * each + k, C.setRGB(g * 0.65, g * 1.25, g * 0.6))
     }
   })
-  group.add(ground, wood, mesh)
+  const blades = 9000, tuft = new T.InstancedMesh(new T.ConeGeometry(0.022, 0.3, 3).translate(0, 0.12, 0), kit.crown, blades)
+  for (let k = 0; k < blades; k++) {
+    let x, z
+    do { const a = rnd() * 6.283, r = size * 0.4 + rnd() * size * 0.55; x = Math.cos(a) * r; z = Math.sin(a) * r } while (filled(x, z))
+    M.compose(P.set(x, -0.03, z), Q.setFromEuler(E.set((rnd() - 0.5) * 0.7, rnd() * 6, (rnd() - 0.5) * 0.7)), S.setScalar(0.5 + rnd() * 0.8))
+    tuft.setMatrixAt(k, M)
+    const g = 0.05 + rnd() * 0.06
+    tuft.setColorAt(k, C.setRGB(g * 0.7, g * 1.2, g * 0.45))
+  }
+  tuft.receiveShadow = true
+  group.add(ground, wood, mesh, tuft)
   return group
 }
 
@@ -236,7 +261,7 @@ export function buildWorld(garden) {
 
   const plane = new T.PlaneGeometry(size, size).rotateX(-Math.PI / 2)
   const uv = plane.attributes.uv
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * size / 4.5, uv.getY(i) * size / 4.5)
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * size / 3.8, uv.getY(i) * size / 3.8)
   const floor = new T.Mesh(plane, kit.floor)
   floor.receiveShadow = true
 
@@ -245,7 +270,7 @@ export function buildWorld(garden) {
 
   const lamps = lampPosts(garden, half)
   const court = well()
-  group.add(floor, body, leaves(garden, half, rnd), blossoms(garden, half, rnd), lamps, court, meadow(size, rnd))
+  group.add(floor, body, leaves(garden, half, rnd), blossoms(garden, half, rnd), lamps, court, meadow(garden, half, rnd))
   group.traverse(o => { o.frustumCulled = o === floor })
   return {
     group, half, lamps, court,

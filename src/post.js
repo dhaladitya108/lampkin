@@ -77,7 +77,7 @@ export class Lens {
     const opts = { type: T.HalfFloatType }
     this.scene = new T.WebGLRenderTarget(1, 1, { ...opts, samples: 4, depthTexture: new T.DepthTexture(1, 1, T.UnsignedIntType) })
     this.air = new T.WebGLRenderTarget(1, 1, opts)
-    this.bloom = new UnrealBloomPass(new T.Vector2(256, 256), 0.42, 0.55, 0.95)
+    this.bloom = new UnrealBloomPass(new T.Vector2(256, 256), 0.3, 0.5, 1.0)
     const u = o => Object.fromEntries(Object.entries(o).map(([k, value]) => [k, { value }]))
     const list = () => Array.from({ length: LIGHTS }, () => new T.Vector3(0, -99, 0))
     this.airMat = new T.ShaderMaterial({ vertexShader, fragmentShader: air, depthTest: false, uniforms: u({

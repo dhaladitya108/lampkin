@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { random } from './garden.js'
 import { lit } from './light.js'
 
-const std = (color, roughness = 0.6, more = {}) => lit(new T.MeshStandardMaterial({ color, roughness, ...more }), { probe: 0 })
+const std = (color, roughness = 0.6, more = {}, own = false) => lit(new T.MeshStandardMaterial({ color, roughness, ...more }), { probe: 0, own })
 const mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); return o }
 const ball = (r, a = 20, b = 14) => new T.SphereGeometry(r, a, b)
 const glow = (r, g, b) => new T.MeshBasicMaterial({ color: new T.Color(r, g, b) })
@@ -30,22 +30,27 @@ export function halo() {
 export function lampkin() {
   const root = new T.Group(), body = new T.Group()
   root.add(body)
-  const copper = std(0xb4582c, 0.3, { metalness: 0.92 }), dark = std(0x2b1a12, 0.5, { metalness: 0.5 })
+  const copper = std(0xb04a20, 0.32, { metalness: 0.55, emissive: 0x3a1204, emissiveIntensity: 0.3, flatShading: true }, true), dark = std(0x1a0d08, 0.5, {}, true)
   const profile = (pts, m, n = 6) => mesh(new T.LatheGeometry(pts.map(p => new T.Vector2(...p)), n), m)
   const base = profile([[0, 0.12], [0.15, 0.12], [0.19, 0.15], [0.185, 0.19], [0.15, 0.205], [0, 0.205]], copper)
   const lid = new T.Group()
   lid.add(profile([[0, 0.7], [0.03, 0.69], [0.05, 0.64], [0.12, 0.585], [0.225, 0.535], [0.225, 0.515], [0.15, 0.51], [0, 0.51]], copper))
   const ring = mesh(new T.TorusGeometry(0.055, 0.011, 8, 20), copper, 0, 0.745, 0)
   lid.add(ring)
+  // Little vents and a bright rim, so the lid reads well from above.
+  const vents = []
+  for (let k = 0; k < 6; k++) vents.push(new T.BoxGeometry(0.05, 0.012, 0.022).rotateX(0.45).translate(0, 0.578, 0.142).rotateY(k * Math.PI / 3 + Math.PI / 6))
+  lid.add(mesh(mergeGeometries(vents), glow(2.2, 0.95, 0.25)))
+  lid.add(mesh(new T.TorusGeometry(0.222, 0.012, 6, 6).rotateX(Math.PI / 2).rotateY(Math.PI / 6), copper, 0, 0.525, 0))
   const bars = []
   for (let k = 0; k < 6; k++) {
     const a = k * Math.PI / 3 + Math.PI / 6
     bars.push(new T.CylinderGeometry(0.0095, 0.0095, 0.33, 6).translate(Math.sin(a) * 0.158, 0.36, Math.cos(a) * 0.158))
   }
-  const pane = new T.MeshStandardMaterial({ color: 0xffb066, emissive: 0xff6a1c, emissiveIntensity: 0.5, transparent: true, opacity: 0.3, roughness: 0.08, depthWrite: false })
+  const pane = std(0xffb066, 0.08, { emissive: 0xff7a24, emissiveIntensity: 0.35, transparent: true, opacity: 0.42, depthWrite: false }, true)
   const glass = mesh(new T.CylinderGeometry(0.15, 0.14, 0.31, 6).rotateY(Math.PI / 6), pane, 0, 0.36, 0)
-  const flame = mesh(ball(0.06, 14, 12).scale(1, 1.7, 1), glow(7, 3, 0.8), 0, 0.36, 0)
-  const heart = mesh(ball(0.03, 10, 8).scale(1, 1.6, 1), glow(12, 9, 5), 0, 0.33, 0.02)
+  const flame = mesh(ball(0.06, 14, 12).scale(1, 1.7, 1), glow(2.6, 1.05, 0.25), 0, 0.36, 0)
+  const heart = mesh(ball(0.03, 10, 8).scale(1, 1.6, 1), glow(3.6, 2.7, 1.5), 0, 0.33, 0.02)
   const face = new T.Group()
   for (const s of [-1, 1]) {
     face.add(mesh(ball(0.027, 12, 10).scale(0.85, 1.35, 0.5), dark, s * 0.05, 0.4, 0.142))
@@ -58,7 +63,7 @@ export function lampkin() {
     root.add(b)
     return b
   })
-  const aura = cloudy(1.5, new T.Color(1, 0.42, 0.12), 0.3)
+  const aura = cloudy(1.3, new T.Color(1, 0.42, 0.12), 0.1)
   aura.position.y = 0.38
   body.add(base, lid, mesh(mergeGeometries(bars), copper), flame, heart, face, glass, aura)
   root.traverse(o => { if (o.isMesh) o.receiveShadow = false })
@@ -82,9 +87,9 @@ export function lampkin() {
       const life = Math.max(0, 1 - dying * 1.3), big = 1 + flare * 0.7
       flame.scale.set(life * big, life * flicker * big, life * big)
       heart.scale.setScalar(life * flicker)
-      pane.emissiveIntensity = life * (0.5 + flare * 1.4)
-      aura.material.opacity = life * (0.26 + flare * 0.35)
-      aura.scale.setScalar(1.5 + flare * 1.2)
+      pane.emissiveIntensity = life * (0.9 + flare * 1.2)
+      aura.material.opacity = life * (0.09 + flare * 0.3)
+      aura.scale.setScalar(1.3 + flare * 1.2)
       root.rotation.z = dying * 1.45
       lid.position.y = Math.sin(Math.min(1, dying) * Math.PI) * 0.25
       return life * flicker

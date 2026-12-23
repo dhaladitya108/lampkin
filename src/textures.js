@@ -87,7 +87,7 @@ export function foliage() {
   const a = layered(3, 16, 4), b = layered(12, 6, 3)
   return surface(512, 12, (u, v) => {
     const f = a(u, v), g = b(u, v), s = 0.25 + f * 1.1
-    return { h: f, c: [0.055 * s + g * 0.02, 0.105 * s + g * 0.03, 0.035 * s], r: 0.9 }
+    return { h: f, c: [0.16 * s + g * 0.04, 0.27 * s + g * 0.05, 0.1 * s], r: 0.9 }
   })
 }
 

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { DIRS } from './garden.js'
 
-export const HEDGE = 0.86
+export const HEDGE = 0.64
 export const LAMP_Y = 1.16
 export const LAMP_COLORS = [[1, 0.5, 0.16], [0.16, 0.85, 0.66], [1, 0.44, 0.13], [0.95, 0.2, 0.24]]
 const TEXELS = 14
@@ -95,7 +95,7 @@ export function bakeLight(garden) {
 }
 
 // Adds the baked light to any standard material. Leaves also sway and let light through.
-export function lit(material, { leaf = false, probe = 0.2, hedge = false } = {}) {
+export function lit(material, { leaf = false, probe = 0.2, hedge = false, own = false } = {}) {
   material.onBeforeCompile = s => {
     Object.assign(s.uniforms, shared)
     s.vertexShader = s.vertexShader
@@ -126,14 +126,15 @@ export function lit(material, { leaf = false, probe = 0.2, hedge = false } = {})
         vec4 baked = texture2D(bake, spot);
         float within = step(0., spot.x) * step(0., spot.y) * step(spot.x, 1.) * step(spot.y, 1.);
         baked = mix(vec4(0., 0., 0., 1.), baked, within);
-        float low = smoothstep(.95 * tall, .0, vPlace.y);
+        float low = smoothstep(.7 * tall, .0, vPlace.y);
         float shade = mix(1., baked.a, low * step(-.5, worldN.y));
-        ${hedge || leaf ? 'shade *= mix(.38, 1., smoothstep(.0, .75 * tall, vPlace.y));' : ''}
+        ${hedge || leaf ? 'shade *= mix(.36, 1., smoothstep(.0, .58 * tall, vPlace.y));' : ''}
+        ${own ? 'reflectedLight.directDiffuse *= .1; reflectedLight.directSpecular *= .1;' : ''}
         reflectedLight.directDiffuse *= mix(1., shade, .45);
         reflectedLight.indirectDiffuse *= shade;
         reflectedLight.indirectSpecular *= shade;
         reflectedLight.indirectDiffuse += baked.rgb * bakeGain * diffuseColor.rgb * mix(1., shade, .5) * ${leaf ? '1.35' : '1.'};`)
   }
-  material.customProgramCacheKey = () => `lit${leaf}${hedge}${probe}`
+  material.customProgramCacheKey = () => `lit${leaf}${hedge}${probe}${own}`
   return material
 }

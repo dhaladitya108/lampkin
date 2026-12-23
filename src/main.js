@@ -110,6 +110,7 @@ let world, seeds, seedSlots, flowers = []
 const hero = lampkin(), nut = acorn()
 nut.visible = false
 const foes = ['bristle', 'duskwing', 'grump', 'morel'].map(foe)
+hero.root.scale.setScalar(1.22)
 scene.add(hero.root, nut, ...foes.map(f => f.root))
 
 const SPARKS = 260
@@ -139,7 +140,7 @@ function burst(x, y, z, count, [r, g, b], force) {
   }
 }
 
-const seedMat = new T.MeshBasicMaterial({ color: new T.Color(1.15, 1.9, 2.3) })
+const seedMat = new T.MeshBasicMaterial({ color: new T.Color(0.75, 1.15, 1.35) })
 const seedGeo = new T.SphereGeometry(0.052, 10, 8).scale(1, 1.3, 1)
 const M = new T.Matrix4()
 
@@ -209,7 +210,9 @@ function drawMap(fresh) {
     mapBase = document.createElement('canvas')
     mapBase.width = mapBase.height = 230
     const c = mapBase.getContext('2d')
-    c.fillStyle = '#0a1210c8'
+    c.fillStyle = '#060a0ee6'
+    c.beginPath(); c.roundRect(0, 0, 230, 230, 22); c.fill()
+    c.fillStyle = '#2b3b45'
     g.open.forEach(([x, z]) => c.fillRect(x * px - 1, z * px - 1, px + 2, px + 2))
   }
   map.clearRect(0, 0, 230, 230)
@@ -281,8 +284,9 @@ function moveCamera(dt, time) {
     wantEye.set(0, up, up * 0.16)
   } else {
     const back = tall ? 1.5 : 1.06, [dx, dz] = DIRS[game.hero.dir]
-    wantLook.set(h.x + dx * 0.55, 0.1, h.z + dz * 0.55)
-    wantEye.set(wantLook.x, 6.5 * back, wantLook.z + 4.7 * back)
+    const limit = Math.max(0, game.garden.size / 2 - 3.6), keep = v => Math.max(-limit, Math.min(limit, v))
+    wantLook.set(keep(h.x + dx * 0.55), 0.1, keep(h.z + dz * 0.55))
+    wantEye.set(wantLook.x, 7.1 * back, wantLook.z + 4 * back)
   }
   const rate = snap || first ? 1 : ease(5.5, dt)
   eye.lerp(wantEye, rate); look.lerp(wantLook, rate)
@@ -292,7 +296,7 @@ function moveCamera(dt, time) {
   if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix() }
   hero.root.visible = !first
   // Hedges grow past eye level in first person so you cannot peek over them.
-  shared.tall.value = first ? 1.3 : 1
+  shared.tall.value = first ? 1.75 : 1
   $('map').hidden = game.state === 'title' || view === 'above'
   snap = false
 }
@@ -381,7 +385,7 @@ function animate(dt, time) {
   heroLight.color.setRGB(1, 0.52 + flare * 0.02, 0.2 + flare * 0.14)
   const a = lens.airMat.uniforms
   a.lamps.value[0].set(p.x, 0.38, p.z)
-  a.glow.value[0].set(1, 0.42, 0.13).multiplyScalar(view === 'eyes' && game.state !== 'title' ? 0 : flame * m.air * (0.8 + flare * 2.2))
+  a.glow.value[0].set(1, 0.42, 0.13).multiplyScalar(view === 'eyes' && game.state !== 'title' ? 0 : flame * m.air * (0.22 + flare * 1.6))
   a.time.value = time
 
   game.foes.forEach((f, i) => {
@@ -390,7 +394,7 @@ function animate(dt, time) {
     const k = jump || snap ? 1 : ease(24, dt)
     r.position.x += (x - h - r.position.x) * k; r.position.z += (z - h - r.position.z) * k
     const out = f.state === 'well' ? 1 - Math.min(1, Math.max(0, f.wait) / 0.6) : 1
-    r.scale.setScalar(Math.max(0.001, out))
+    r.scale.setScalar(Math.max(0.001, out * 1.3))
     r.visible = out > 0.01 && game.state !== 'title'
     r.rotation.y = near(r.rotation.y, r.rotation.y + (near(r.rotation.y, YAW[f.dir]) - r.rotation.y) * ease(12, dt))
     o.pose(game.state === 'lost' ? 0 : dt, time + i * 0.7, f.state, game.flare < 2, game.foeSpeed)
