@@ -181,7 +181,7 @@ function hud() {
   if (shownLives !== game.lives) {
     shownLives = game.lives
     $('lives').innerHTML = lampIcon.repeat(Math.max(0, Math.min(6, game.lives)))
-    $('lives').setAttribute('aria-label', `${game.lives} lives left`)
+    $('lives').setAttribute('aria-label', `${game.lives} ${game.lives === 1 ? "life" : "lives"} left`)
   }
 }
 function call(text) { if (text) $('call').textContent = text; $('call').classList.toggle('on', !!text) }
