@@ -83,11 +83,31 @@ export function flagstones() {
   })
 }
 
+// Thousands of small overlapping leaves stamped into one repeating picture.
 export function foliage() {
-  const a = layered(3, 16, 4), b = layered(12, 6, 3)
-  return surface(512, 12, (u, v) => {
-    const f = a(u, v), g = b(u, v), s = 0.25 + f * 1.1
-    return { h: f, c: [0.16 * s + g * 0.04, 0.27 * s + g * 0.05, 0.1 * s], r: 0.9 }
+  const size = 1024, rnd = random(19)
+  const high = new Float32Array(size * size), tone = new Float32Array(size * size * 3)
+  const count = 5200
+  for (let n = 0; n < count; n++) {
+    const depth = n / count, cx = rnd() * size, cy = rnd() * size, a = rnd() * 6.283
+    const long = 17 + rnd() * 15, wide = long * (0.42 + rnd() * 0.16), cos = Math.cos(a), sin = Math.sin(a)
+    const light = (0.25 + depth * 0.75) * (0.7 + rnd() * 0.5), warm = rnd() < 0.03 ? 1 : 0, yellow = rnd()
+    for (let y = -long | 0; y <= long; y++) for (let x = -long | 0; x <= long; x++) {
+      const u = (x * cos + y * sin) / long, v = (y * cos - x * sin) / wide
+      const edge = Math.abs(v) / Math.max(0.001, (1 - u * u) * (1 - u * 0.35))
+      if (edge > 1 || Math.abs(u) >= 1) continue
+      const i = (((cy | 0) + y + size) % size) * size + ((cx | 0) + x + size) % size
+      const vein = Math.exp(-((v * 11) ** 2)) + 0.4 * Math.exp(-(((((u * 5 - Math.abs(v) * 2) % 1 + 1) % 1 - 0.5) * 7) ** 2))
+      high[i] = depth * 1.1 + (1 - edge * edge) * 0.13 - vein * 0.035 + u * 0.07
+      const s = light * (0.86 + vein * 0.2) * (1 - edge ** 6 * 0.3)
+      tone[i * 3] = s * (0.13 + yellow * 0.08 + warm * 0.24)
+      tone[i * 3 + 1] = s * (0.27 + yellow * 0.05 - warm * 0.05)
+      tone[i * 3 + 2] = s * (0.09 - yellow * 0.03)
+    }
+  }
+  return surface(size, 5, (u, v) => {
+    const i = Math.round(v * size) * size + Math.round(u * size)
+    return { h: high[i], c: [tone[i * 3], tone[i * 3 + 1], tone[i * 3 + 2]], r: 0.5 + (1 - Math.min(1, high[i])) * 0.4 }
   })
 }
 

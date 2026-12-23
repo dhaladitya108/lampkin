@@ -8,7 +8,7 @@ const TEXELS = 14
 
 export const shared = {
   bake: { value: null }, bakeSize: { value: 19 }, bakeGain: { value: 1 },
-  time: { value: 0 }, sway: { value: 1 }, tall: { value: 1 }
+  time: { value: 0 }, sway: { value: 1 }, tall: { value: 1 }, leafSize: { value: 1 }
 }
 
 // Works out lamp light once per garden: shadowed light on paths, open light on hedge tops,
@@ -95,14 +95,16 @@ export function bakeLight(garden) {
 }
 
 // Adds the baked light to any standard material. Leaves also sway and let light through.
-export function lit(material, { leaf = false, probe = 0.2, hedge = false, own = false } = {}) {
+export function lit(material, { leaf = false, probe = 0.2, hedge = false, own = false, soft = false } = {}) {
   material.onBeforeCompile = s => {
     Object.assign(s.uniforms, shared)
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vPlace; uniform float time, sway, tall;`)
+        varying vec3 vPlace; uniform float time, sway, tall, leafSize;`)
+      .replace('#include <uv_vertex>', `#include <uv_vertex>
+        ${hedge ? 'float grow = mix(tall, 1., abs(normal.y)); vMapUv.y *= grow; vNormalMapUv.y *= grow; vRoughnessMapUv.y *= grow;' : ''}`)
       .replace('#include <project_vertex>', `
-        vec4 place = vec4(transformed, 1.);
+        vec4 place = vec4(transformed${leaf ? ' * leafSize' : ''}, 1.);
         #ifdef USE_INSTANCING
           place = instanceMatrix * place;
         #endif
@@ -130,11 +132,12 @@ export function lit(material, { leaf = false, probe = 0.2, hedge = false, own = 
         float shade = mix(1., baked.a, low * step(-.5, worldN.y));
         ${hedge || leaf ? 'shade *= mix(.36, 1., smoothstep(.0, .58 * tall, vPlace.y));' : ''}
         ${own ? 'reflectedLight.directDiffuse *= .1; reflectedLight.directSpecular *= .1;' : ''}
+        ${soft ? 'reflectedLight.directDiffuse /= 1. + 1.6 * max(max(reflectedLight.directDiffuse.r, reflectedLight.directDiffuse.g), reflectedLight.directDiffuse.b); reflectedLight.directSpecular /= 1. + 3. * reflectedLight.directSpecular.r;' : ''}
         reflectedLight.directDiffuse *= mix(1., shade, .45);
         reflectedLight.indirectDiffuse *= shade;
         reflectedLight.indirectSpecular *= shade;
         reflectedLight.indirectDiffuse += baked.rgb * bakeGain * diffuseColor.rgb * mix(1., shade, .5) * ${leaf ? '1.35' : '1.'};`)
   }
-  material.customProgramCacheKey = () => `lit${leaf}${hedge}${probe}${own}`
+  material.customProgramCacheKey = () => `lit${leaf}${hedge}${probe}${own}${soft}`
   return material
 }

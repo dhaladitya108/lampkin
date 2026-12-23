@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { random } from './garden.js'
 import { lit } from './light.js'
 
-const std = (color, roughness = 0.6, more = {}, own = false) => lit(new T.MeshStandardMaterial({ color, roughness, ...more }), { probe: 0, own })
+const std = (color, roughness = 0.6, more = {}, own = false) => lit(new T.MeshStandardMaterial({ color, roughness, ...more }), { probe: 0, own, soft: !own })
 const mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); return o }
 const ball = (r, a = 20, b = 14) => new T.SphereGeometry(r, a, b)
 const glow = (r, g, b) => new T.MeshBasicMaterial({ color: new T.Color(r, g, b) })
@@ -30,7 +30,7 @@ export function halo() {
 export function lampkin() {
   const root = new T.Group(), body = new T.Group()
   root.add(body)
-  const copper = std(0xb04a20, 0.32, { metalness: 0.55, emissive: 0x3a1204, emissiveIntensity: 0.3, flatShading: true }, true), dark = std(0x1a0d08, 0.5, {}, true)
+  const copper = std(0xb04a20, 0.32, { metalness: 0.55, emissive: 0x5a2208, emissiveIntensity: 0.4, flatShading: true }, true), dark = std(0x1a0d08, 0.5, {}, true)
   const profile = (pts, m, n = 6) => mesh(new T.LatheGeometry(pts.map(p => new T.Vector2(...p)), n), m)
   const base = profile([[0, 0.12], [0.15, 0.12], [0.19, 0.15], [0.185, 0.19], [0.15, 0.205], [0, 0.205]], copper)
   const lid = new T.Group()
@@ -228,7 +228,7 @@ function morel() {
   }
 }
 
-const PALE = new T.Color(0.62, 0.8, 0.95)
+const PALE = new T.Color(0.4, 0.6, 0.78)
 export function foe(kind) {
   const f = { bristle, duskwing, grump, morel }[kind]()
   const colors = f.skins.map(m => m.color.clone()), glows = f.skins.map(m => [m.emissive.clone(), m.emissiveIntensity])
@@ -250,7 +250,7 @@ export function foe(kind) {
       f.skins.forEach((m, i) => {
         m.color.copy(colors[i]).lerp(PALE, pale)
         m.emissive.copy(glows[i][0]).lerp(PALE, pale)
-        m.emissiveIntensity = glows[i][1] * (1 - pale) + pale * 0.35
+        m.emissiveIntensity = glows[i][1] * (1 - pale) + pale * 0.1
       })
       f.move(state === 'dazed' ? time * 0.6 : time, dt, speed)
       f.root.rotation.z = Math.sin(time * 34) * 0.05 * pale

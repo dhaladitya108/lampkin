@@ -6,6 +6,7 @@ import { carvedStone, flagstones, foliage } from './textures.js'
 
 const M = new T.Matrix4(), Q = new T.Quaternion(), P = new T.Vector3(), S = new T.Vector3(), E = new T.Euler(), C = new T.Color()
 
+const lawn = t => { const c = t.clone(); c.repeat.set(55, 55); c.needsUpdate = true; return c }
 let kit
 function materials() {
   if (kit) return kit
@@ -17,7 +18,7 @@ function materials() {
     petal: lit(new T.MeshStandardMaterial({ roughness: 0.6, side: T.DoubleSide }), { leaf: true, probe: 0.2 }),
     carved: lit(new T.MeshStandardMaterial({ ...carved }), { probe: 0.2 }),
     iron: lit(new T.MeshStandardMaterial({ color: 0x15171a, roughness: 0.42, metalness: 0.85 }), { probe: 0.2 }),
-    grass: new T.MeshStandardMaterial({ color: 0x2c3d20, roughness: 1 }),
+    grass: new T.MeshStandardMaterial({ map: lawn(leafy.map), normalMap: lawn(leafy.normalMap), color: 0x9aa585, roughness: 1 }),
     bark: new T.MeshStandardMaterial({ color: 0x1c1712, roughness: 1 }),
     crown: new T.MeshStandardMaterial({ roughness: 0.8, side: T.DoubleSide })
   }
@@ -238,13 +239,13 @@ function meadow(garden, half, rnd) {
       mesh.setColorAt(i * each + k, C.setRGB(g * 0.65, g * 1.25, g * 0.6))
     }
   })
-  const blades = 9000, tuft = new T.InstancedMesh(new T.ConeGeometry(0.022, 0.3, 3).translate(0, 0.12, 0), kit.crown, blades)
+  const blades = 16000, tuft = new T.InstancedMesh(new T.ConeGeometry(0.016, 0.17, 3).translate(0, 0.07, 0), kit.crown, blades)
   for (let k = 0; k < blades; k++) {
     let x, z
     do { const a = rnd() * 6.283, r = size * 0.4 + rnd() * size * 0.55; x = Math.cos(a) * r; z = Math.sin(a) * r } while (filled(x, z))
     M.compose(P.set(x, -0.03, z), Q.setFromEuler(E.set((rnd() - 0.5) * 0.7, rnd() * 6, (rnd() - 0.5) * 0.7)), S.setScalar(0.5 + rnd() * 0.8))
     tuft.setMatrixAt(k, M)
-    const g = 0.05 + rnd() * 0.06
+    const g = 0.1 + rnd() * 0.1
     tuft.setColorAt(k, C.setRGB(g * 0.7, g * 1.2, g * 0.45))
   }
   tuft.receiveShadow = true
@@ -255,13 +256,14 @@ function meadow(garden, half, rnd) {
 export function buildWorld(garden) {
   materials()
   bakeLight(garden)
-  const { size, centre } = garden
+  const { centre } = garden
   const half = centre, rnd = random(garden.level * 13 + 3)
   const group = new T.Group()
 
-  const plane = new T.PlaneGeometry(size, size).rotateX(-Math.PI / 2)
-  const uv = plane.attributes.uv
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * size / 3.8, uv.getY(i) * size / 3.8)
+  const slab = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
+  const plane = mergeGeometries([...garden.open, ...garden.hedge, [half, half]].map(([x, z]) => slab.clone().translate(x - half, 0, z - half)))
+  const uv = plane.attributes.uv, spot = plane.attributes.position
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, spot.getX(i) / 3.8, -spot.getZ(i) / 3.8)
   const floor = new T.Mesh(plane, kit.floor)
   floor.receiveShadow = true
 

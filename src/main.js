@@ -63,7 +63,7 @@ scene.add(ambient, moon, moon.target, heroLight)
 
 const MOODS = {
   night: { evening: 0, moon: [-7, 11, -6], light: [0.56, 0.72, 1], power: 1.35, sky: [0.32, 0.45, 0.85], ground: [0.06, 0.1, 0.07], ambient: 0.62, env: 0.55, bake: 1.35, bulbs: 9, haze: [0.022, 0.042, 0.07], mist: 0.24, exposure: 1.3, tint: [0.02, 0.1, 0.3], hero: 3.6, air: 1 },
-  evening: { evening: 1, moon: [-10, 6.5, -5], light: [1, 0.62, 0.32], power: 4.6, sky: [0.5, 0.56, 0.85], ground: [0.28, 0.2, 0.12], ambient: 1.5, env: 0.5, bake: 0.4, bulbs: 4, haze: [0.42, 0.25, 0.17], mist: 0.13, exposure: 0.78, tint: [0.35, 0.1, 0.05], hero: 1.4, air: 0.35 }
+  evening: { evening: 1, moon: [-10, 6.5, -5], light: [1, 0.62, 0.32], power: 4.6, sky: [0.5, 0.56, 0.85], ground: [0.28, 0.2, 0.12], ambient: 1.9, env: 0.6, bake: 0.4, bulbs: 4, haze: [0.42, 0.25, 0.17], mist: 0.13, exposure: 1, tint: [0.35, 0.1, 0.05], hero: 1.4, air: 0.35 }
 }
 let mood = localStorage.getItem('lampkin-mood') === 'evening' ? 'evening' : 'night'
 const pmrem = new T.PMREMGenerator(renderer), envs = {}
@@ -297,6 +297,7 @@ function moveCamera(dt, time) {
   hero.root.visible = !first
   // Hedges grow past eye level in first person so you cannot peek over them.
   shared.tall.value = first ? 1.75 : 1
+  shared.leafSize.value = first ? 0.62 : 1
   $('map').hidden = game.state === 'title' || view === 'above'
   snap = false
 }
