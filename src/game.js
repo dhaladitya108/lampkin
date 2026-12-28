@@ -8,7 +8,6 @@ export class Game {
   constructor(emit = () => {}) {
     this.emit = emit
     this.state = 'title'
-    this.autoBend = false
     this.load(1)
   }
 
@@ -55,7 +54,6 @@ export class Game {
   get foeSpeed() { return Math.min(4.9, 3.55 + this.level * 0.17) }
 
   steer(dir) { this.hero.want = dir }
-  turn(quarter) { this.hero.want = (this.hero.dir + quarter + 4) % 4 }
 
   can(e, d) { return this.garden.isOpen(e.x + DIRS[d][0], e.z + DIRS[d][1]) }
   where(e) { return [e.x + DIRS[e.dir][0] * e.t, e.z + DIRS[e.dir][1] * e.t] }
@@ -109,9 +107,7 @@ export class Game {
     this.collect()
     if (h.want >= 0 && this.can(h, h.want)) { h.dir = h.want; h.want = -1; return }
     if (this.can(h, h.dir)) return
-    const bends = [1, 3].map(q => (h.dir + q) % 4).filter(d => this.can(h, d))
-    if (this.autoBend && bends.length === 1) h.dir = bends[0]
-    else { h.t = 0; h.moving = false }
+    h.t = 0; h.moving = false
   }
 
   add(points) {

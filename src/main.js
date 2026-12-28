@@ -5,6 +5,7 @@ import { DIRS } from './garden.js'
 import { Game } from './game.js'
 import { LAMP_COLORS, LAMP_Y, shared } from './light.js'
 import { buildWorld } from './world.js'
+import { chunk } from './chunks.js'
 import { acorn, foe, halo, lampkin, sunflower } from './cast.js'
 import { Lens } from './post.js'
 import { Sound } from './sound.js'
@@ -13,6 +14,7 @@ import { pilot } from './pilot.js'
 const $ = id => document.getElementById(id)
 const demo = new URLSearchParams(location.search).has('demo')
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+const phone = matchMedia('(pointer: coarse)').matches
 const ease = (rate, dt) => 1 - Math.exp(-rate * dt)
 const YAW = [Math.PI, Math.PI / 2, 0, -Math.PI / 2]
 
@@ -21,7 +23,7 @@ renderer.shadowMap.enabled = true
 renderer.shadowMap.type = T.PCFShadowMap
 renderer.toneMapping = T.NoToneMapping
 renderer.outputColorSpace = T.LinearSRGBColorSpace
-const lens = new Lens(renderer)
+const lens = new Lens(renderer, phone)
 const scene = new T.Scene()
 const camera = new T.PerspectiveCamera(42, 1, 0.05, 160)
 const sound = new Sound()
@@ -44,6 +46,8 @@ const sky = new T.Mesh(new T.SphereGeometry(110, 32, 20), new T.ShaderMaterial({
       gl_FragColor=vec4(mix(night,dusk,evening),1.);}`
 }))
 sky.frustumCulled = false
+// Drawn last, so only the bits not hidden by the garden cost anything.
+sky.renderOrder = 1
 scene.add(sky)
 
 const ambient = new T.HemisphereLight(0x6f8fd0, 0x1a2414, 0.5)
@@ -53,6 +57,7 @@ moon.shadow.mapSize.set(2048, 2048)
 moon.shadow.bias = -0.0006
 moon.shadow.normalBias = 0.02
 moon.shadow.radius = 2.5
+moon.shadow.autoUpdate = false
 const heroLight = new T.PointLight(0xff9a4a, 4, 7.5, 1.7)
 heroLight.castShadow = true
 heroLight.shadow.mapSize.set(512, 512)
@@ -106,7 +111,7 @@ function aimLamps() {
 
 // ---- things that move
 
-let world, seeds, seedSlots, flowers = []
+let world, parts, planted = 0, seeds, seedSlots, flowers = []
 const hero = lampkin(), nut = acorn()
 nut.visible = false
 const foes = ['bristle', 'duskwing', 'grump', 'morel'].map(foe)
@@ -145,10 +150,15 @@ const seedGeo = new T.SphereGeometry(0.052, 10, 8).scale(1, 1.3, 1)
 const M = new T.Matrix4()
 
 function plant() {
+  // The same level always grows the same garden, so keep the one we have.
+  if (planted === game.level) return
+  planted = game.level
   if (world) { scene.remove(world.group); world.dispose(); scene.remove(seeds); seeds.dispose() }
   flowers.forEach(f => scene.remove(f.mesh))
   const g = game.garden
   world = buildWorld(g)
+  parts = chunk(world.group)
+  thinLeaves()
   scene.add(world.group)
   seeds = new T.InstancedMesh(seedGeo, seedMat, g.drops.length)
   seeds.frustumCulled = false
@@ -173,11 +183,12 @@ function plant() {
 let best = Number(localStorage.getItem('lampkin-best')) || 0
 const lampIcon = '<svg viewBox="0 0 19 26"><path d="M9.5 1 17 8H2z" fill="#e08a4f"/><path d="M4 9h11l-1 11H5z" fill="#ffc46b"/><path d="M3 21h13v3H3z" fill="#e08a4f"/></svg>'
 let shownLives = -1
+const write = (id, text) => { if ($(id).textContent !== String(text)) $(id).textContent = text }
 function hud() {
-  $('score').textContent = game.score
+  write('score', game.score)
   if (game.score > best) { best = game.score; localStorage.setItem('lampkin-best', best) }
-  $('best').textContent = best
-  $('level').textContent = game.level
+  write('best', best)
+  write('level', game.level)
   if (shownLives !== game.lives) {
     shownLives = game.lives
     $('lives').innerHTML = lampIcon.repeat(Math.max(0, Math.min(6, game.lives)))
@@ -248,35 +259,35 @@ const game = new Game((name, data) => {
 
 // ---- cameras
 
-const VIEWS = ['follow', 'above', 'eyes']
-const VIEW_NAMES = { follow: 'Follow view', above: 'Top view', eyes: 'First person' }
-let view = VIEWS.includes(localStorage.getItem('lampkin-view')) ? localStorage.getItem('lampkin-view') : 'follow'
-let snap = true, yaw = Math.PI / 2, shake = 0
+const VIEW_NAMES = { follow: 'Follow view', above: 'Top view' }
+let view = localStorage.getItem('lampkin-view') === 'above' ? 'above' : 'follow'
+let snap = true, shake = 0
 const look = new T.Vector3(), eye = new T.Vector3(), wantEye = new T.Vector3(), wantLook = new T.Vector3()
 function setView(v) {
   view = v
-  game.autoBend = v === 'eyes'
   $('camera').textContent = VIEW_NAMES[v]
   localStorage.setItem('lampkin-view', v)
   snap = true
+  thinLeaves()
+}
+const nextView = () => setView(view === 'follow' ? 'above' : 'follow')
+// From the top view on a phone each leaf is smaller than a dot, so draw fewer, bigger ones.
+function thinLeaves() {
+  const far = phone && view === 'above'
+  parts.thin(far ? 0.35 : 1)
+  shared.leafSize.value = far ? 1.6 : 1
 }
 const near = (from, to) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from))
 
 function moveCamera(dt, time) {
-  const h = hero.root.position, first = view === 'eyes' && game.state !== 'title'
+  const h = hero.root.position
   const tall = innerHeight > innerWidth
-  yaw = near(yaw, yaw + (near(yaw, YAW[game.hero.dir]) - yaw) * (snap ? 1 : ease(11, dt)))
   let fov = 42
   if (game.state === 'title') {
     const a = calm ? 0.7 : 0.7 + Math.sin(time * 0.07) * 0.5
     wantLook.set(h.x + (tall ? 0 : -0.75), tall ? 0 : 0.4, h.z)
     wantEye.set(h.x + Math.sin(a) * 2.9, 1.75, h.z + Math.cos(a) * 2.9)
     fov = tall ? 58 : 46
-  } else if (first) {
-    const bob = game.hero.moving && !calm ? Math.sin(time * 13) * 0.012 : 0
-    wantEye.set(h.x - Math.sin(yaw) * 0.1, 0.6 + bob, h.z - Math.cos(yaw) * 0.1)
-    wantLook.set(h.x + Math.sin(yaw) * 2, 0.5 + bob, h.z + Math.cos(yaw) * 2)
-    fov = tall ? 88 : 74
   } else if (view === 'above') {
     const room = Math.tan(21 * Math.PI / 180)
     const up = Math.max(game.garden.size * 0.53 / room, game.garden.size * 0.53 / room / camera.aspect)
@@ -284,20 +295,18 @@ function moveCamera(dt, time) {
     wantEye.set(0, up, up * 0.16)
   } else {
     const back = tall ? 1.5 : 1.06, [dx, dz] = DIRS[game.hero.dir]
-    const limit = Math.max(0, game.garden.size / 2 - 3.6), keep = v => Math.max(-limit, Math.min(limit, v))
-    wantLook.set(keep(h.x + dx * 0.55), 0.1, keep(h.z + dz * 0.55))
+    // Stop at the garden's edge, but a narrow screen sees less, so it must go further to keep the hero in view.
+    const wide = Math.tan(21 * Math.PI / 180) * Math.hypot(7, 4) * back * innerWidth / innerHeight
+    const keep = (v, room) => { const limit = Math.max(0, game.garden.size / 2 - room); return Math.max(-limit, Math.min(limit, v)) }
+    wantLook.set(keep(h.x + dx * 0.55, Math.min(3.6, wide)), 0.1, keep(h.z + dz * 0.55, 3.6))
     wantEye.set(wantLook.x, 7.1 * back, wantLook.z + 4 * back)
   }
-  const rate = snap || first ? 1 : ease(5.5, dt)
+  const rate = snap ? 1 : ease(5.5, dt)
   eye.lerp(wantEye, rate); look.lerp(wantLook, rate)
   camera.position.copy(eye)
   if (shake > 0 && !calm) { shake -= dt; camera.position.x += Math.sin(time * 71) * shake * 0.12; camera.position.y += Math.sin(time * 83) * shake * 0.12 }
   camera.lookAt(look)
   if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix() }
-  hero.root.visible = !first
-  // Hedges grow past eye level in first person so you cannot peek over them.
-  shared.tall.value = first ? 1.75 : 1
-  shared.leafSize.value = first ? 0.62 : 1
   $('map').hidden = game.state === 'title' || view === 'above'
   snap = false
 }
@@ -320,16 +329,12 @@ function go() {
   $('hud').hidden = $('pause').hidden = false
   game.start()
 }
-function press(dir) {
-  if (view === 'eyes') { if (dir) game.turn(dir); else game.steer(game.hero.dir) }
-  else game.steer(dir)
-}
 const KEYS = { ArrowUp: 0, KeyW: 0, ArrowRight: 1, KeyD: 1, ArrowDown: 2, KeyS: 2, ArrowLeft: 3, KeyA: 3 }
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return
-  if (e.code in KEYS) { e.preventDefault(); if (!e.repeat && !paused) press(KEYS[e.code]) }
+  if (e.code in KEYS) { e.preventDefault(); if (!e.repeat && !paused) game.steer(KEYS[e.code]) }
   if (e.repeat) return
-  if (e.code === 'KeyC') setView(VIEWS[(VIEWS.indexOf(view) + 1) % 3])
+  if (e.code === 'KeyC') nextView()
   if (e.code === 'KeyT') setMood(mood === 'night' ? 'evening' : 'night')
   if (e.code === 'KeyM') mute()
   if (e.code === 'KeyP' || e.code === 'Escape') { if (paused) go(); else pause(true) }
@@ -338,7 +343,7 @@ addEventListener('keydown', e => {
 const mute = () => { $('sound').textContent = sound.toggle() ? 'Sound off' : 'Sound on' }
 const tool = (id, f) => { $(id).onclick = () => { f(); $(id).blur() } }
 $('go').onclick = go
-tool('camera', () => setView(VIEWS[(VIEWS.indexOf(view) + 1) % 3]))
+tool('camera', nextView)
 tool('light', () => setMood(mood === 'night' ? 'evening' : 'night'))
 tool('sound', mute)
 tool('pause', () => (paused ? go() : pause(true)))
@@ -348,8 +353,8 @@ addEventListener('pointermove', e => {
   if (!touch) return
   const dx = e.clientX - touch[0], dy = e.clientY - touch[1]
   if (Math.hypot(dx, dy) < 26) return
-  touch = view === 'eyes' ? null : [e.clientX, e.clientY]
-  press(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : dy > 0 ? 2 : 0)
+  touch = [e.clientX, e.clientY]
+  game.steer(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : dy > 0 ? 2 : 0)
 })
 for (const end of ['pointerup', 'pointercancel']) addEventListener(end, () => { touch = null })
 addEventListener('blur', () => { if (!demo) pause(true) })
@@ -357,16 +362,15 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && !de
 
 // ---- frame
 
-let quality = Math.min(devicePixelRatio, 2)
+let quality = Math.min(devicePixelRatio, phone ? 1.5 : 2)
 function resize() {
   renderer.setPixelRatio(quality)
   renderer.setSize(innerWidth, innerHeight, false)
   lens.resize(Math.round(innerWidth * quality), Math.round(innerHeight * quality))
   camera.aspect = innerWidth / innerHeight
   camera.updateProjectionMatrix()
-  snap = true
 }
-addEventListener('resize', resize)
+addEventListener('resize', () => { resize(); snap = true })
 
 const flyColor = new T.Color()
 function animate(dt, time) {
@@ -380,13 +384,13 @@ function animate(dt, time) {
   const flare = Math.min(1, Math.max(0, game.flare) / 0.6)
   const flame = hero.pose(dt, time, { moving: game.hero.moving && game.state === 'play', speed: game.heroSpeed, flare, dying })
   const m = MOODS[mood]
-  heroLight.position.set(p.x, view === 'eyes' && game.state !== 'title' ? 0.75 : 0.62, p.z)
+  heroLight.position.set(p.x, 0.62, p.z)
   heroLight.intensity = m.hero * flame * (1 + flare * 1.7)
   heroLight.distance = 7.5 + flare * 3
   heroLight.color.setRGB(1, 0.52 + flare * 0.02, 0.2 + flare * 0.14)
   const a = lens.airMat.uniforms
   a.lamps.value[0].set(p.x, 0.38, p.z)
-  a.glow.value[0].set(1, 0.42, 0.13).multiplyScalar(view === 'eyes' && game.state !== 'title' ? 0 : flame * m.air * (0.22 + flare * 1.6))
+  a.glow.value[0].set(1, 0.42, 0.13).multiplyScalar(flame * m.air * (0.22 + flare * 1.6))
   a.time.value = time
 
   game.foes.forEach((f, i) => {
@@ -454,13 +458,15 @@ function frame(now) {
   flash = Math.max(0, flash - dt * 1.8)
   lens.gradeMat.uniforms.flash.value = flash
   lens.gradeMat.uniforms.time.value = calm ? 0 : time
+  // Phones redraw the moon's shadows every second frame.
+  moon.shadow.needsUpdate = !phone || frames % 2 === 0
   lens.draw(scene, camera, dt)
   if (game.state !== 'title') { hud(); if (frames % 3 === 0) drawMap() }
   // Drop the resolution a little if this device cannot keep up.
   frames++
   if (frames > 60 && real < 0.2) {
     slow = slow * 0.97 + real * 0.03
-    if (slow > 1 / 42 && quality > 0.8) { quality = Math.max(0.8, quality * 0.82); slow = 1 / 60; frames = 0; resize() }
+    if (slow > 1 / (phone ? 50 : 42) && quality > 0.8) { quality = Math.max(0.8, quality * 0.82); slow = 1 / 60; frames = 0; resize() }
   }
 }
 

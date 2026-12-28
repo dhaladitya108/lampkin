@@ -8,7 +8,7 @@ const TEXELS = 14
 
 export const shared = {
   bake: { value: null }, bakeSize: { value: 19 }, bakeGain: { value: 1 },
-  time: { value: 0 }, sway: { value: 1 }, tall: { value: 1 }, leafSize: { value: 1 }
+  time: { value: 0 }, sway: { value: 1 }, leafSize: { value: 1 }
 }
 
 // Works out lamp light once per garden: shadowed light on paths, open light on hedge tops,
@@ -100,9 +100,7 @@ export function lit(material, { leaf = false, probe = 0.2, hedge = false, own = 
     Object.assign(s.uniforms, shared)
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vPlace; uniform float time, sway, tall, leafSize;`)
-      .replace('#include <uv_vertex>', `#include <uv_vertex>
-        ${hedge ? 'float grow = mix(tall, 1., abs(normal.y)); vMapUv.y *= grow; vNormalMapUv.y *= grow; vRoughnessMapUv.y *= grow;' : ''}`)
+        varying vec3 vPlace; uniform float time, sway, leafSize;`)
       .replace('#include <project_vertex>', `
         vec4 place = vec4(transformed${leaf ? ' * leafSize' : ''}, 1.);
         #ifdef USE_INSTANCING
@@ -111,7 +109,6 @@ export function lit(material, { leaf = false, probe = 0.2, hedge = false, own = 
         place = modelMatrix * place;
         ${leaf ? `float gust = sin(time * 1.3 + place.x * .9 + place.z * .7) + .5 * sin(time * 3.1 + place.x * 4. + place.z * 5.);
         place.xz += vec2(.011, .007) * gust * sway * smoothstep(0., .8, place.y);` : ''}
-        ${leaf || hedge ? 'place.y *= tall;' : ''}
         vPlace = place.xyz;
         vec4 mvPosition = viewMatrix * place;
         gl_Position = projectionMatrix * mvPosition;`)
@@ -121,16 +118,16 @@ export function lit(material, { leaf = false, probe = 0.2, hedge = false, own = 
         #endif`)
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vPlace; uniform sampler2D bake; uniform float bakeSize, bakeGain, tall;`)
+        varying vec3 vPlace; uniform sampler2D bake; uniform float bakeSize, bakeGain;`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         vec3 worldN = inverseTransformDirection(normal, viewMatrix);
         vec2 spot = (vPlace.xz + worldN.xz * ${probe.toFixed(2)}) / bakeSize + .5;
         vec4 baked = texture2D(bake, spot);
         float within = step(0., spot.x) * step(0., spot.y) * step(spot.x, 1.) * step(spot.y, 1.);
         baked = mix(vec4(0., 0., 0., 1.), baked, within);
-        float low = smoothstep(.7 * tall, .0, vPlace.y);
+        float low = smoothstep(.7, .0, vPlace.y);
         float shade = mix(1., baked.a, low * step(-.5, worldN.y));
-        ${hedge || leaf ? 'shade *= mix(.36, 1., smoothstep(.0, .58 * tall, vPlace.y));' : ''}
+        ${hedge || leaf ? 'shade *= mix(.36, 1., smoothstep(.0, .58, vPlace.y));' : ''}
         ${own ? 'reflectedLight.directDiffuse *= .1; reflectedLight.directSpecular *= .1;' : ''}
         ${soft ? 'reflectedLight.directDiffuse /= 1. + 1.6 * max(max(reflectedLight.directDiffuse.r, reflectedLight.directDiffuse.g), reflectedLight.directDiffuse.b); reflectedLight.directSpecular /= 1. + 3. * reflectedLight.directSpecular.r;' : ''}
         reflectedLight.directDiffuse *= mix(1., shade, .45);
