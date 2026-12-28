@@ -4,10 +4,6 @@ A 3D maze chase you play in the browser. You are a little walking lantern in a h
 
 **[Play it in your browser](https://dhaladitya108.github.io/lampkin/)**
 
-[![Lampkin gameplay: catching chasers, the whole maze, and a new garden](docs/demo.gif)](https://dhaladitya108.github.io/lampkin/demo.mp4)
-
-[Watch the full demo with sound](https://dhaladitya108.github.io/lampkin/demo.mp4) (34 seconds)
-
 ## Play
 
 | Key | What it does |
@@ -38,8 +34,6 @@ npm install
 npm run dev
 npm test
 ```
-
-Add `?demo` to the address to watch the computer play.
 
 ## How it looks the way it does
 
