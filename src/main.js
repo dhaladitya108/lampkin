@@ -9,6 +9,7 @@ import { chunk } from './chunks.js'
 import { acorn, foe, halo, lampkin, sunflower } from './cast.js'
 import { Lens } from './post.js'
 import { Sound } from './sound.js'
+import { clearGarden, closePicker, journey, loadJourney, openPicker, picking, starText } from './picker.js'
 import { pilot } from './pilot.js'
 
 const $ = id => document.getElementById(id)
@@ -252,7 +253,7 @@ const game = new Game((name, data) => {
   if (name === 'rise') burst(at[0], 0.3, at[1], 16, [0.7, 0.35, 1.7], 1.1)
   if (name === 'ready') { snap = true; call(`Garden ${game.level}`) }
   if (name === 'go') call('')
-  if (name === 'won') { call('Garden cleared'); flash = calm ? 0.2 : 0.7 }
+  if (name === 'won') { call(`Garden cleared\n${starText(clearGarden(game.level, game.lost))}`); flash = calm ? 0.2 : 0.7 }
   if (name === 'lost') { const h = hero.root.position; burst(h.x, 0.4, h.z, 34, [1.6, 0.7, 0.25], 1.5) }
   if (name === 'over') { ended = performance.now(); panel('Lights out', `You scored ${game.score} and reached garden ${game.level}.`, 'Light it again'); $('pause').hidden = true }
 })
@@ -325,13 +326,20 @@ function go() {
   if (paused) { pause(false); return }
   if (game.state !== 'title' && game.state !== 'over') return
   if (performance.now() - ended < 500) return
+  begin(game.level)
+}
+function begin(level) {
+  sound.wake()
+  ended = 0; paused = false
+  $('pause').textContent = 'Pause'
   panel()
   $('hud').hidden = $('pause').hidden = false
-  game.start()
+  game.start(level)
 }
 const KEYS = { ArrowUp: 0, KeyW: 0, ArrowRight: 1, KeyD: 1, ArrowDown: 2, KeyS: 2, ArrowLeft: 3, KeyA: 3 }
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return
+  if (picking()) { if (e.code === 'Escape') closePicker(); return }
   if (e.code in KEYS) { e.preventDefault(); if (!e.repeat && !paused) game.steer(KEYS[e.code]) }
   if (e.repeat) return
   if (e.code === 'KeyC') nextView()
@@ -343,6 +351,8 @@ addEventListener('keydown', e => {
 const mute = () => { $('sound').textContent = sound.toggle() ? 'Sound off' : 'Sound on' }
 const tool = (id, f) => { $(id).onclick = () => { f(); $(id).blur() } }
 $('go').onclick = go
+$('pick').onclick = () => openPicker(begin)
+$('shut').onclick = closePicker
 tool('camera', nextView)
 tool('light', () => setMood(mood === 'night' ? 'evening' : 'night'))
 tool('sound', mute)
@@ -472,6 +482,9 @@ function frame(now) {
 
 $('sound').textContent = sound.muted ? 'Sound off' : 'Sound on'
 if (!demo) $('go').focus({ preventScroll: true })
+loadJourney()
+game.load(journey.open)
+if (journey.open > 1) $('go').textContent = `Play garden ${journey.open}`
 plant()
 setView(view)
 resize()

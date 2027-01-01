@@ -1,4 +1,5 @@
-import { DIRS, distances, growGarden, opposite, random } from './garden.js'
+import { DIRS, distances, opposite, random } from './garden.js'
+import { grow, rules } from './journey.js'
 
 export const POINTS = { drop: 5, flare: 25, acorn: 250, catch: 100 }
 const FOES = ['bristle', 'duskwing', 'grump', 'morel']
@@ -11,17 +12,18 @@ export class Game {
     this.load(1)
   }
 
-  start() {
+  start(level = 1) {
     this.score = 0
     this.lives = 3
     this.bonusLife = 5000
-    this.load(1)
+    this.load(level)
     this.ready()
   }
 
   load(level) {
     this.level = level
-    this.garden = growGarden(level)
+    this.lost = 0
+    this.garden = grow(level)
     this.rnd = random(level * 31 + 7)
     const { at, drops, flares } = this.garden
     this.items = new Map()
@@ -49,9 +51,9 @@ export class Game {
   ready() { this.state = 'ready'; this.timer = 1.8; this.emit('ready') }
 
   get hunting() { return this.clock % (CALM + HUNT) > CALM }
-  get flareTime() { return Math.max(3, 7.5 - this.level * 0.5) }
-  get heroSpeed() { return Math.min(5.2, 4.5 + this.level * 0.08) }
-  get foeSpeed() { return Math.min(4.9, 3.55 + this.level * 0.17) }
+  get flareTime() { return rules.flareTime(this.level) }
+  get heroSpeed() { return rules.heroSpeed(this.level) }
+  get foeSpeed() { return rules.foeSpeed(this.level) }
 
   steer(dir) { this.hero.want = dir }
 
@@ -220,7 +222,7 @@ export class Game {
         f.home = [centre + DIRS[f.i][0], centre + DIRS[f.i][1]]
         this.emit('catch', { x, z, points })
       } else {
-        this.lives--
+        this.lives--; this.lost++
         this.state = 'lost'; this.timer = 2.2
         this.emit('lost')
         return

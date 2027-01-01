@@ -20,6 +20,12 @@ On a phone, swipe to walk.
 - **Pink flowers** scare the chasers for a few seconds. Touch a scared one to send it back to the well.
 - **Golden acorns** are worth 250 and don't stay long.
 
+## The gardens
+
+There are 100 gardens, in ten walks of ten. Clearing one opens the next, and they slowly get faster. Every garden gives up to three stars: three if you lose no lives, two if you lose one, and one after that.
+
+Press **Gardens** on the title, pause or game over screen to pick any open garden. Your browser remembers your progress.
+
 ## The chasers
 
 - **Bristle** comes straight for you.

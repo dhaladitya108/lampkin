@@ -12,20 +12,17 @@ export function random(seed) {
 }
 
 // Every garden is grown from its level number, so level 3 is always the same level 3.
-export function growGarden(level) {
+// `plan` gives its size, outline and paths.
+export function growGarden(level, { nodes, shape, loops, straight }) {
   const rnd = random(level * 7919 + 41)
-  const nodes = level < 3 ? 9 : 11
   const size = nodes * 2 + 1
   const mid = (nodes - 1) / 2
   const centre = nodes
   const solid = new Uint8Array(size * size).fill(1)
   const at = (x, z) => z * size + x
   const isOpen = (x, z) => x >= 0 && z >= 0 && x < size && z < size && !solid[at(x, z)]
-  const reach = mid * 2 - 2 + (level % 2)
-  const inside = (i, j) =>
-    i >= 0 && j >= 0 && i < nodes && j < nodes &&
-    !(i === mid && j === mid) &&
-    Math.abs(i - mid) + Math.abs(j - mid) <= reach
+  const outline = trim(nodes, mid, (i, j) => shape((i - mid) / mid, (j - mid) / mid))
+  const inside = (i, j) => i >= 0 && j >= 0 && i < nodes && j < nodes && outline.has(j * nodes + i)
 
   const seen = new Set()
   const stack = [[mid, nodes - 1, 0]]
@@ -38,7 +35,7 @@ export function growGarden(level) {
       return inside(a, b) && !seen.has(at(a, b))
     })
     if (!ways.length) { stack.pop(); continue }
-    const d = ways.includes(last) && rnd() < 0.45 ? last : ways[Math.floor(rnd() * ways.length)]
+    const d = ways.includes(last) && rnd() < straight ? last : ways[Math.floor(rnd() * ways.length)]
     const [dx, dz] = DIRS[d]
     solid[at(i * 2 + 1 + dx, j * 2 + 1 + dz)] = 0
     solid[at((i + dx) * 2 + 1, (j + dz) * 2 + 1)] = 0
@@ -50,7 +47,7 @@ export function growGarden(level) {
   const exits = (i, j) => DIRS.filter(([dx, dz]) => isOpen(i * 2 + 1 + dx, j * 2 + 1 + dz)).length
   for (let j = 0; j < nodes; j++) for (let i = 0; i < nodes; i++) {
     if (!inside(i, j)) continue
-    const need = exits(i, j) < 2 ? 1 : rnd() < 0.16 ? 1 : 0
+    const need = exits(i, j) < 2 ? 1 : rnd() < loops ? 1 : 0
     if (!need) continue
     const shut = DIRS.filter(([dx, dz]) => inside(i + dx, j + dz) && !isOpen(i * 2 + 1 + dx, j * 2 + 1 + dz))
     shut.sort((a, b) => exits(i + a[0], j + a[1]) - exits(i + b[0], j + b[1]))
@@ -104,6 +101,23 @@ export function growGarden(level) {
     lamps.push(best)
   }
   return { level, size, centre, solid, open, hedge, drops, flares, lamps, spawn, isOpen, at }
+}
+
+// Keeps only the spots of a shape that join up with the gate and have two ways out.
+function trim(nodes, mid, shape) {
+  const left = new Set()
+  for (let j = 0; j < nodes; j++) for (let i = 0; i < nodes; i++) {
+    const must = (i === mid && j >= mid) || (Math.abs(i - mid) <= 1 && Math.abs(j - mid) <= 1) || (j === nodes - 1 && Math.abs(i - mid) <= 1) || (j === nodes - 2 && Math.abs(i - mid) <= 1)
+    if (!(i === mid && j === mid) && (must || shape(i, j))) left.add(j * nodes + i)
+  }
+  const beside = k => DIRS.map(([x, z]) => [k % nodes + x, Math.floor(k / nodes) + z]).filter(([i, j]) => i >= 0 && j >= 0 && i < nodes && j < nodes && left.has(j * nodes + i)).map(([i, j]) => j * nodes + i)
+  for (let changed = true; changed;) {
+    changed = false
+    for (const k of left) if (beside(k).length < 2) { left.delete(k); changed = true }
+  }
+  const joined = new Set([(nodes - 1) * nodes + mid])
+  for (const k of joined) for (const n of beside(k)) joined.add(n)
+  return joined
 }
 
 // Steps from every tile to the target tile.
